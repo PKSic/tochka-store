@@ -292,7 +292,15 @@ export function HeroCarousel3D({ products = [] }) {
                     onKeyDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
-                      addItem(product, 1);
+                      const res = addItem(product, 1);
+                      if (!res.ok) {
+                        if (res.reason === 'out_of_stock') {
+                          showToast(`Ключи для «${product.title}» закончились`, 'error');
+                        } else {
+                          showToast(`Доступно только ${res.limit} ключей для «${product.title}»`, 'info');
+                        }
+                        return;
+                      }
                       showToast(`Товар «${product.title}» добавлен в корзину`);
                     }}
                     className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-semibold transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.96] cursor-pointer ${

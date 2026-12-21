@@ -9,7 +9,7 @@ import { ProductCardSkeleton } from '../components/Skeletons';
 import { CustomSelect } from '../components/CustomSelect';
 
 const VERSIONS = ['1.16.5', '1.20.4', '1.21', '1.21.1', '1.21.11'];
-const CORES = ['Paper', 'Purpur', 'Spigot', 'Fabric', 'NeoForge'];
+const CORES = ['Paper', 'Purpur', 'Spigot', 'Fabric', 'Forge', 'NeoForge'];
 const PAGE_SIZE = 12;
 
 gsap.registerPlugin(Flip);

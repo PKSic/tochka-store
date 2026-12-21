@@ -19,7 +19,8 @@ INSERT INTO categories (name, slug) VALUES
   ('Сборки', 'builds'),
   ('Плагины', 'plugins'),
   ('Карты', 'maps'),
-  ('Ресурспаки', 'resourcepacks')
+  ('Ресурспаки', 'resourcepacks'),
+  ('Моды', 'mods')
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO products (category_id, title, short_desc, full_desc, price, mc_versions, server_core, image_url, is_active) VALUES

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  BookOpen,
   CheckCircle2,
   ChevronRight,
   Loader2,
@@ -12,6 +13,7 @@ import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useScrollReveal } from '../hooks/useScrollReveal';
+import { InstructionModal } from '../components/InstructionModal';
 import { OrderCardSkeleton } from '../components/Skeletons';
 import { formatDate, formatPrice, ORDER_STATUS_META } from '../utils/format';
 import { addProductReview, getOrderProductReview } from '../utils/reviews';
@@ -29,6 +31,7 @@ export function OrdersPage() {
   const [reviewError, setReviewError] = useState('');
   const [reviewStage, setReviewStage] = useState('idle');
   const [reviewVersion, setReviewVersion] = useState(0);
+  const [instructionProduct, setInstructionProduct] = useState(null);
   const reviewTimersRef = useRef([]);
   const listRef = useRef(null);
   useScrollReveal(listRef, orders.length);
@@ -59,10 +62,12 @@ export function OrdersPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedOrder && !reviewTarget) return undefined;
+    if (!selectedOrder && !reviewTarget && !instructionProduct) return undefined;
     const handleKeyDown = (e) => {
       if (e.key !== 'Escape') return;
-      if (reviewTarget) {
+      if (instructionProduct) {
+        setInstructionProduct(null);
+      } else if (reviewTarget) {
         if (reviewStage === 'idle') {
           clearReviewTimers();
           setReviewTarget(null);
@@ -73,7 +78,22 @@ export function OrdersPage() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedOrder, reviewTarget, reviewStage]);
+  }, [selectedOrder, reviewTarget, reviewStage, instructionProduct]);
+
+  const openInstruction = async (item) => {
+    try {
+      const prod = await api.getProductById(item.product_id);
+      setInstructionProduct(prod);
+    } catch {
+      setInstructionProduct({
+        id: item.product_id,
+        title: item.product_title,
+        category_slug: 'builds',
+        server_core: 'Paper',
+        mc_versions: '1.21',
+      });
+    }
+  };
 
   const openReviewModal = (orderId, item) => {
     clearReviewTimers();
@@ -295,7 +315,7 @@ export function OrdersPage() {
                         <Link
                           to={`/product/${item.product_id}`}
                           onClick={() => setSelectedOrder(null)}
-                          className="text-sm font-bold text-[var(--text-primary)] hover:underline"
+                          className="break-words [overflow-wrap:anywhere] text-sm font-bold text-[var(--text-primary)] hover:underline"
                         >
                           {item.product_title}
                         </Link>
@@ -304,20 +324,30 @@ export function OrdersPage() {
                         </div>
                       </div>
 
-                      {existingReview ? (
-                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Отзыв оставлен ({existingReview.rating}/5)
-                        </span>
-                      ) : (
+                      <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                         <button
                           type="button"
-                          onClick={() => openReviewModal(selectedOrder.id, item)}
-                          className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-bold text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] cursor-pointer"
+                          onClick={() => openInstruction(item)}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)] cursor-pointer"
                         >
-                          Оставить отзыв
+                          <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                          Инструкция
                         </button>
-                      )}
+                        {existingReview ? (
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Отзыв оставлен ({existingReview.rating}/5)
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openReviewModal(selectedOrder.id, item)}
+                            className="inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-bold text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] cursor-pointer"
+                          >
+                            Оставить отзыв
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </li>
                 );
@@ -357,7 +387,7 @@ export function OrdersPage() {
                     ? 'Отзыв опубликован!'
                     : 'Оставить отзыв'}
                 </h2>
-                <p className="mt-1 truncate text-xs text-[var(--text-secondary)]">
+                <p className="mt-1 break-words [overflow-wrap:anywhere] text-xs text-[var(--text-secondary)]">
                   {reviewTarget.productTitle}
                 </p>
               </div>
@@ -446,15 +476,21 @@ export function OrdersPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="order-review-text"
-                  className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]"
-                >
-                  Текст отзыва
-                </label>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="order-review-text"
+                    className="block text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    Текст отзыва
+                  </label>
+                  <span className="font-mono-tech text-[11px] text-[var(--text-muted)]">
+                    {reviewText.length} / 1000
+                  </span>
+                </div>
                 <textarea
                   id="order-review-text"
                   rows={4}
+                  maxLength={1000}
                   value={reviewText}
                   onChange={(e) => {
                     setReviewText(e.target.value);
@@ -488,6 +524,11 @@ export function OrdersPage() {
           </div>
         </div>
       )}
+      <InstructionModal
+        isOpen={Boolean(instructionProduct)}
+        onClose={() => setInstructionProduct(null)}
+        product={instructionProduct}
+      />
     </div>
   );
 }

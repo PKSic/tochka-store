@@ -53,6 +53,11 @@ export function Footer() {
                   Ресурспаки
                 </Link>
               </li>
+              <li>
+                <Link to="/catalog?category=mods" className="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]">
+                  Моды
+                </Link>
+              </li>
             </ul>
           </div>
 

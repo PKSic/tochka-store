@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS products (
   mc_versions VARCHAR(255) NOT NULL,
   server_core VARCHAR(255) NOT NULL,
   image_url VARCHAR(255),
+  keys_total INTEGER DEFAULT NULL,
+  keys_left INTEGER DEFAULT NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );

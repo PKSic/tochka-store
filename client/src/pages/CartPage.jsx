@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
+  BookOpen,
   CheckCircle2,
+  KeyRound,
   Lock,
   Minus,
   Plus,
@@ -13,6 +15,7 @@ import { api } from '../api/client';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { InstructionModal } from '../components/InstructionModal';
 import {
   CheckoutModal,
   DELIVERY_OPTIONS,
@@ -31,6 +34,22 @@ export function CartPage() {
   const [error, setError] = useState('');
   const [createdOrder, setCreatedOrder] = useState(null);
   const [orderMeta, setOrderMeta] = useState(null);
+  const [instructionProduct, setInstructionProduct] = useState(null);
+
+  const openOrderInstruction = async (entry) => {
+    try {
+      const prod = await api.getProductById(entry.product_id);
+      setInstructionProduct(prod);
+    } catch {
+      setInstructionProduct({
+        id: entry.product_id,
+        title: entry.product_title,
+        category_slug: 'builds',
+        server_core: 'Paper',
+        mc_versions: '1.21',
+      });
+    }
+  };
 
   useEffect(() => {
     const payParam = searchParams.get('pay');
@@ -166,6 +185,16 @@ export function CartPage() {
               Мои заказы
               <ArrowRight className="h-4 w-4" />
             </Link>
+            {createdOrder.items?.[0] && (
+              <button
+                type="button"
+                onClick={() => openOrderInstruction(createdOrder.items[0])}
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-5 py-2.5 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-hover)] cursor-pointer"
+              >
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                Инструкция по установке
+              </button>
+            )}
             <Link
               to="/catalog"
               className="inline-flex items-center rounded-lg border border-[var(--border)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--border-hover)]"
@@ -173,6 +202,11 @@ export function CartPage() {
               Вернуться в каталог
             </Link>
           </div>
+          <InstructionModal
+            isOpen={Boolean(instructionProduct)}
+            onClose={() => setInstructionProduct(null)}
+            product={instructionProduct}
+          />
         </div>
       </div>
     );
@@ -257,6 +291,12 @@ export function CartPage() {
                   <div className="font-mono-tech mt-1 text-sm text-[var(--text-secondary)]">
                     {formatPrice(item.price)} за шт.
                   </div>
+                  {item.keys_left !== null && item.keys_left !== undefined && (
+                    <div className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-mono-tech text-[var(--text-secondary)]">
+                      <KeyRound className="h-3 w-3" aria-hidden="true" />
+                      Осталось ключей: {item.keys_left}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2.5 sm:flex-nowrap sm:justify-end sm:gap-4">
@@ -274,9 +314,15 @@ export function CartPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                      disabled={item.keys_left !== null && item.keys_left !== undefined && item.quantity >= item.keys_left}
+                      onClick={() => {
+                        const res = updateQuantity(item.id, item.quantity + 1);
+                        if (!res.ok && res.reason === 'limit') {
+                          showToast(`Доступно только ${res.limit} ключей для «${item.title}»`, 'info');
+                        }
+                      }}
                       aria-label="Увеличить количество"
-                      className="flex h-7 w-7 items-center justify-center rounded text-[var(--text-secondary)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] active:scale-[0.93] cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded text-[var(--text-secondary)] transition-[background-color,color,transform] duration-150 hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] active:scale-[0.93] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>

@@ -94,6 +94,7 @@ export const PREVIEW_CATEGORIES = [
   { id: 2, name: 'Плагины', slug: 'plugins' },
   { id: 3, name: 'Карты', slug: 'maps' },
   { id: 4, name: 'Ресурспаки', slug: 'resourcepacks' },
+  { id: 5, name: 'Моды', slug: 'mods' },
 ];
 
 const BASE_PRODUCTS = [

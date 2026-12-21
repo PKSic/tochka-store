@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Cpu,
+  KeyRound,
   Layers,
   Minus,
   Plus,
@@ -12,24 +14,18 @@ import {
   Star,
   Tag,
 } from 'lucide-react';
-import { gsap } from 'gsap';
-import { Flip } from 'gsap/Flip';
 import { api } from '../api/client';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { useScrollReveal } from '../hooks/useScrollReveal';
+import { InstructionModal } from '../components/InstructionModal';
 import { ProductCard } from '../components/ProductCard';
 import { ProductPageSkeleton } from '../components/Skeletons';
 import { formatDate, formatPrice } from '../utils/format';
 import { getProductReviews } from '../utils/reviews';
 
-gsap.registerPlugin(Flip);
-
 export function ProductPage() {
   const { id } = useParams();
-  const location = useLocation();
-  const navigationState = location.state;
-  const navigationType = useNavigationType();
   const navigate = useNavigate();
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
@@ -38,8 +34,8 @@ export function ProductPage() {
   const [activeTab, setActiveTab] = useState('description');
   const [bwFailed, setBwFailed] = useState(false);
   const [reviews, setReviews] = useState([]);
+  const [instructionOpen, setInstructionOpen] = useState(false);
   const page = useRef(null);
-  const cover = useRef(null);
   useScrollReveal(page, related.length);
   const { items, addItem, updateQuantity } = useCart();
   const { showToast } = useToast();
@@ -54,6 +50,7 @@ export function ProductPage() {
     setError('');
     setActiveTab('description');
     setBwFailed(false);
+    setInstructionOpen(false);
     setRelated([]);
     api.getProductById(id)
       .then((item) => {
@@ -75,52 +72,6 @@ export function ProductPage() {
       active = false;
     };
   }, [id]);
-
-  useLayoutEffect(() => {
-    const from = navigationState?.coverFrom;
-    const target = cover.current;
-    if (!from || !target || navigationType !== 'PUSH' || String(product?.id) !== id ||
-        Date.now() - from.time > 1600 ||
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    let animation;
-    let overlay;
-    const previousOpacity = target.style.opacity;
-    const restore = () => {
-      overlay?.remove();
-      target.style.opacity = previousOpacity;
-    };
-
-    const frame = requestAnimationFrame(() => {
-      const to = target.getBoundingClientRect();
-      if (!from.width || !from.height || !to.width || !to.height ||
-          to.bottom <= 0 || to.top >= window.innerHeight) return;
-
-      overlay = target.cloneNode(true);
-      overlay.setAttribute('aria-hidden', 'true');
-      Object.assign(overlay.style, {
-        position: 'fixed', pointerEvents: 'none', zIndex: '45',
-        left: `${from.left}px`, top: `${from.top}px`,
-        width: `${from.width}px`, height: `${from.height}px`, borderRadius: '12px',
-      });
-      document.body.append(overlay);
-      const initial = Flip.getState(overlay);
-      Object.assign(overlay.style, {
-        left: `${to.left}px`, top: `${to.top}px`,
-        width: `${to.width}px`, height: `${to.height}px`,
-      });
-      target.style.opacity = '0';
-      animation = Flip.from(initial, {
-        duration: 0.46, ease: 'power3.inOut', scale: true, onComplete: restore,
-      });
-    });
-
-    return () => {
-      cancelAnimationFrame(frame);
-      animation?.kill();
-      restore();
-    };
-  }, [product, loading, id, navigationState, navigationType]);
 
   if (loading) {
     return (
@@ -151,18 +102,44 @@ export function ProductPage() {
   }
 
   const cartEntry = items.find((entry) => entry.id === product.id);
+  const hasKeyLimit = product.keys_left !== null && product.keys_left !== undefined;
+  const keysLeft = hasKeyLimit ? Math.max(0, Number(product.keys_left)) : null;
+  const keysTotal = hasKeyLimit ? Math.max(keysLeft, Number(product.keys_total || keysLeft)) : null;
+  const isOutOfKeys = hasKeyLimit && keysLeft <= 0;
+  const reachedKeyLimit = hasKeyLimit && Boolean(cartEntry) && cartEntry.quantity >= keysLeft;
+
   const averageRating = reviews.length
     ? (reviews.reduce((sum, entry) => sum + Number(entry.rating || 5), 0) / reviews.length).toFixed(1)
     : '5.0';
 
   const handleAdd = () => {
-    addItem(product, 1);
+    const res = addItem(product, 1);
+    if (!res.ok) {
+      if (res.reason === 'out_of_stock') {
+        showToast(`Ключи для «${product.title}» закончились`, 'error');
+      } else {
+        showToast(`Доступно только ${res.limit} ключей для «${product.title}»`, 'info');
+      }
+      return;
+    }
     showToast(`Товар «${product.title}» добавлен в корзину`);
+  };
+
+  const handleIncrement = () => {
+    if (!cartEntry) return;
+    const res = updateQuantity(product.id, cartEntry.quantity + 1, keysLeft);
+    if (!res.ok && res.reason === 'limit') {
+      showToast(`Доступно только ${res.limit} ключей для «${product.title}»`, 'info');
+    }
   };
 
   const handleQuickSbp = () => {
     if (!cartEntry) {
-      addItem(product, 1);
+      const res = addItem(product, 1);
+      if (!res.ok) {
+        showToast(`Ключи для «${product.title}» закончились`, 'error');
+        return;
+      }
     }
     navigate('/cart?pay=sbp');
   };
@@ -189,9 +166,9 @@ export function ProductPage() {
       </nav>
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-8">
-        <div className="lg:col-span-7">
-          <div className="glass-panel group overflow-hidden rounded-2xl">
-            <div ref={cover} className="relative aspect-video overflow-hidden bg-[var(--bg-elevated)]">
+        <div className="min-w-0 lg:col-span-7">
+          <div className="group overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] [transform:translateZ(0)]">
+            <div className="relative aspect-video overflow-hidden bg-[var(--bg-elevated)]">
               <img
                 src={product.image_url}
                 alt={product.title}
@@ -210,7 +187,7 @@ export function ProductPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1">
+        <div className="min-w-0 lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1">
           <div className="glass-panel rounded-2xl p-5 sm:p-6 lg:sticky lg:top-24">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-md bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--text-primary)]">
@@ -236,6 +213,25 @@ export function ProductPage() {
               <div className="font-mono-tech mt-1 text-3xl font-bold text-[var(--text-primary)]">
                 {formatPrice(product.price)}
               </div>
+              {hasKeyLimit && (
+                <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--bg-canvas)]/70 p-3">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      Лимитированный выпуск
+                    </span>
+                    <span className={`font-mono-tech font-semibold ${isOutOfKeys ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'}`}>
+                      {isOutOfKeys ? 'Нет ключей' : `${keysLeft} из ${keysTotal}`}
+                    </span>
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-300 ${isOutOfKeys ? 'bg-[var(--danger)]' : 'bg-[var(--accent)]'}`}
+                      style={{ width: `${keysTotal > 0 ? Math.min(100, (keysLeft / keysTotal) * 100) : 0}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-5">
@@ -257,9 +253,10 @@ export function ProductPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => updateQuantity(product.id, cartEntry.quantity + 1)}
+                        disabled={reachedKeyLimit}
+                        onClick={handleIncrement}
                         aria-label="Увеличить количество"
-                        className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)] cursor-pointer"
+                        className="flex h-7 w-7 items-center justify-center rounded border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -275,20 +272,30 @@ export function ProductPage() {
               ) : (
                 <button
                   type="button"
+                  disabled={isOutOfKeys}
                   onClick={handleAdd}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-3.5 text-sm font-bold text-[var(--accent-fg)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-hover)] active:scale-[0.98] cursor-pointer"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-3.5 text-sm font-bold text-[var(--accent-fg)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                 >
                   <ShoppingCart className="h-4 w-4" />
-                  Добавить в корзину
+                  {isOutOfKeys ? 'Ключи закончились' : 'Добавить в корзину'}
                 </button>
               )}
               <button
                 type="button"
+                disabled={isOutOfKeys && !cartEntry}
                 onClick={handleQuickSbp}
-                className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] py-3 text-sm font-semibold text-[var(--text-primary)] transition-[border-color,background-color,transform] duration-150 hover:border-[var(--border-hover)] active:scale-[0.98] cursor-pointer"
+                className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] py-3 text-sm font-semibold text-[var(--text-primary)] transition-[border-color,background-color,transform] duration-150 hover:border-[var(--border-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
                 <QrCode className="h-4 w-4" aria-hidden="true" />
                 Оплатить по СБП (QR)
+              </button>
+              <button
+                type="button"
+                onClick={() => setInstructionOpen(true)}
+                className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-canvas)]/60 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition-[border-color,background-color] duration-150 hover:border-[var(--border-hover)] cursor-pointer"
+              >
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+                Инструкция по установке
               </button>
               <p className="mt-2.5 text-center text-[11px] text-[var(--text-muted)]">
                 Мгновенный доступ после подтверждения · Архив проверен
@@ -327,10 +334,10 @@ export function ProductPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-7 lg:col-start-1">
-          <div className="glass-panel rounded-2xl p-5 sm:p-6">
+        <div className="min-w-0 lg:col-span-7 lg:col-start-1">
+          <div className="glass-panel min-w-0 max-w-full overflow-hidden rounded-2xl p-4 sm:p-6">
             <div className="border-b border-[var(--border)] pb-4">
-              <div className="ui-segmented w-full flex-wrap sm:w-auto sm:flex-nowrap" role="tablist" aria-label="Сведения о товаре">
+              <div className="ui-segmented grid w-full grid-cols-2 sm:inline-flex sm:w-auto sm:flex-nowrap" role="tablist" aria-label="Сведения о товаре">
                 {[
                   { id: 'description', label: 'Описание' },
                   { id: 'features', label: 'Особенности' },
@@ -346,7 +353,7 @@ export function ProductPage() {
                       aria-selected={active}
                       data-active={active}
                       onClick={() => setActiveTab(tab.id)}
-                      className="ui-segmented-btn flex-1 justify-center px-2.5 text-xs sm:flex-none sm:px-3.5"
+                      className="ui-segmented-btn justify-center px-2.5 text-xs sm:flex-none sm:px-3.5"
                     >
                       {tab.label}
                     </button>
@@ -379,26 +386,36 @@ export function ProductPage() {
             )}
 
             {activeTab === 'install' && (
-              <ol className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
-                <li className="flex items-start gap-3">
-                  <span className="font-mono-tech mt-0.5 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
-                    01
-                  </span>
-                  <span>Скачайте архив после демонстрационного оформления заказа.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="font-mono-tech mt-0.5 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
-                    02
-                  </span>
-                  <span>Перенесите содержимое в корневую директорию сервера {product.server_core}.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="font-mono-tech mt-0.5 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
-                    03
-                  </span>
-                  <span>Запустите сервер на версии Minecraft {product.mc_versions} и проверьте консоль.</span>
-                </li>
-              </ol>
+              <div className="mt-4 space-y-4">
+                <ol className="space-y-2.5 text-sm text-[var(--text-secondary)]">
+                  <li className="flex items-start gap-3">
+                    <span className="font-mono-tech mt-0.5 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
+                      01
+                    </span>
+                    <span>Скачайте архив после демонстрационного оформления заказа.</span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span className="font-mono-tech mt-0.5 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
+                      02
+                    </span>
+                    <span>Перенесите содержимое в каталог {product.category_slug === 'mods' ? 'mods/' : 'сервера'} ({product.server_core}).</span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span className="font-mono-tech mt-0.5 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
+                      03
+                    </span>
+                    <span>Запустите Minecraft {product.mc_versions} и проверьте консоль.</span>
+                  </li>
+                </ol>
+                <button
+                  type="button"
+                  onClick={() => setInstructionOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-hover)] cursor-pointer"
+                >
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                  Открыть окно инструкции
+                </button>
+              </div>
             )}
 
             {activeTab === 'reviews' && (
@@ -433,18 +450,18 @@ export function ProductPage() {
                   </Link>
                 </div>
 
-                <div className="modal-entrance grid gap-4 md:grid-cols-2">
+                <div className="modal-entrance grid min-w-0 gap-4 md:grid-cols-2">
                   {reviews.map((review) => (
                     <article
                       key={review.id}
-                      className="flex flex-col justify-between rounded-xl border border-[var(--border)] bg-[var(--bg-canvas)]/55 p-4"
+                      className="flex min-w-0 max-w-full flex-col justify-between overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-canvas)]/55 p-4"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-[var(--text-primary)]">
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere] text-sm font-bold text-[var(--text-primary)]">
                             {review.author}
                           </span>
-                          <span className="font-mono-tech text-[11px] text-[var(--text-muted)]">
+                          <span className="font-mono-tech shrink-0 text-[11px] text-[var(--text-muted)]">
                             {formatDate(review.date)}
                           </span>
                         </div>
@@ -457,7 +474,7 @@ export function ProductPage() {
                             />
                           ))}
                         </div>
-                        <p className="mt-2.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        <p className="mt-2.5 whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-[var(--text-secondary)]">
                           {review.text}
                         </p>
                       </div>
@@ -482,6 +499,11 @@ export function ProductPage() {
           </div>
         </section>
       )}
+      <InstructionModal
+        isOpen={instructionOpen}
+        onClose={() => setInstructionOpen(false)}
+        product={product}
+      />
     </div>
   );
 }

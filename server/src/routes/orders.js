@@ -49,7 +49,7 @@ export function createOrdersRouter(db) {
 
       const productIds = items.map((i) => Number(i.product_id));
       const prodRes = await client.query(
-        'SELECT id, title, price::float AS price FROM products WHERE id = ANY($1::int[]) AND is_active = TRUE',
+        'SELECT id, title, price::float AS price, keys_left FROM products WHERE id = ANY($1::int[]) AND is_active = TRUE',
         [productIds]
       );
       const prodMap = new Map(prodRes.rows.map((p) => [p.id, p]));
@@ -64,12 +64,23 @@ export function createOrdersRouter(db) {
           await client.query('ROLLBACK');
           return res.status(404).json({ message: `Товар #${pid} не найден или недоступен` });
         }
+        if (product.keys_left !== null && product.keys_left !== undefined) {
+          if (product.keys_left <= 0) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ message: `Ключи для товара «${product.title}» закончились` });
+          }
+          if (qty > product.keys_left) {
+            await client.query('ROLLBACK');
+            return res.status(400).json({ message: `Для товара «${product.title}» доступно только ${product.keys_left} ключей` });
+          }
+        }
         totalPrice += product.price * qty;
         preparedItems.push({
           product_id: product.id,
           product_title: product.title,
           quantity: qty,
           price_at_purchase: product.price,
+          has_key_limit: product.keys_left !== null && product.keys_left !== undefined,
         });
       }
 
@@ -89,6 +100,12 @@ export function createOrdersRouter(db) {
            RETURNING id, order_id, product_id, quantity, price_at_purchase::float AS price_at_purchase`,
           [order.id, item.product_id, item.quantity, item.price_at_purchase]
         );
+        if (item.has_key_limit) {
+          await client.query(
+            'UPDATE products SET keys_left = GREATEST(0, keys_left - $1) WHERE id = $2 AND keys_left IS NOT NULL',
+            [item.quantity, item.product_id]
+          );
+        }
         insertedItems.push({
           ...itemRes.rows[0],
           product_title: item.product_title,

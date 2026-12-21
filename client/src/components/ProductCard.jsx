@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Check, ShoppingCart } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Check, KeyRound, ShoppingCart } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { formatPrice } from '../utils/format';
@@ -18,31 +18,29 @@ export function ProductCard({ product, reveal }) {
   const { showToast } = useToast();
   const [bwFailed, setBwFailed] = useState(false);
   const [addCount, setAddCount] = useState(0);
-  const navigate = useNavigate();
   const inCart = items.some((entry) => entry.id === product.id);
   const bwUrl = getBwCoverUrl(product);
+  const hasKeyLimit = product.keys_left !== null && product.keys_left !== undefined;
+  const isOutOfKeys = hasKeyLimit && Number(product.keys_left) <= 0;
 
   const handleAdd = (e) => {
     e.preventDefault();
-    addItem(product, 1);
+    const res = addItem(product, 1);
+    if (!res.ok) {
+      if (res.reason === 'out_of_stock') {
+        showToast(`Ключи для «${product.title}» закончились`, 'error');
+      } else {
+        showToast(`Доступно только ${res.limit} ключей для «${product.title}»`, 'info');
+      }
+      return;
+    }
     setAddCount((count) => count + 1);
     showToast(`Товар «${product.title}» добавлен в корзину`);
   };
 
-  const openCover = (event) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-        event.shiftKey || event.altKey || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
-    event.preventDefault();
-    navigate(`/product/${product.id}`, {
-      state: { coverFrom: { left, top, width, height, time: Date.now() } },
-    });
-  };
-
   return (
-    <article data-reveal-item={reveal ? "" : undefined} className="glass-card group flex flex-col overflow-hidden rounded-2xl">
-      <Link to={`/product/${product.id}`} onClick={openCover} className="relative block aspect-video overflow-hidden bg-[var(--bg-elevated)]">
+    <article data-reveal-item={reveal ? "" : undefined} className="glass-card group flex min-w-0 flex-col overflow-hidden rounded-2xl">
+      <Link to={`/product/${product.id}`} className="relative block aspect-video overflow-hidden bg-[var(--bg-elevated)]">
         <img
           src={product.image_url}
           alt={product.title}
@@ -68,6 +66,16 @@ export function ProductCard({ product, reveal }) {
         <span className="font-mono-tech absolute left-3 top-3 z-10 rounded-md border border-white/20 bg-black/75 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
           {product.mc_versions}
         </span>
+        {hasKeyLimit && (
+          <span className={`font-mono-tech absolute right-3 top-3 z-10 inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium backdrop-blur-sm ${
+            isOutOfKeys
+              ? 'border-red-400/40 bg-red-950/80 text-red-100'
+              : 'border-amber-300/40 bg-black/80 text-amber-200'
+          }`}>
+            <KeyRound className="h-3 w-3" aria-hidden="true" />
+            {isOutOfKeys ? 'Нет ключей' : `${product.keys_left} кл.`}
+          </span>
+        )}
       </Link>
 
       <div className="flex flex-1 flex-col p-4">
@@ -98,14 +106,17 @@ export function ProductCard({ product, reveal }) {
 
           <button
             type="button"
+            disabled={isOutOfKeys && !inCart}
             onClick={handleAdd}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
               inCart
                 ? 'border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
                 : 'bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]'
             }`}
           >
-            {inCart ? (
+            {isOutOfKeys && !inCart ? (
+              'Распродано'
+            ) : inCart ? (
               <>
                 <Check key={addCount} className={`h-3.5 w-3.5 ${addCount ? 'cart-feedback' : ''}`} />
                 В корзине

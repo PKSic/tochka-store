@@ -62,7 +62,7 @@ export function createProductsRouter(db) {
       const sql = `
         SELECT p.id, p.category_id, c.name AS category_name, c.slug AS category_slug,
                p.title, p.short_desc, p.full_desc, p.price::float AS price,
-               p.mc_versions, p.server_core, p.image_url, p.is_active, p.created_at
+               p.mc_versions, p.server_core, p.image_url, p.keys_total, p.keys_left, p.is_active, p.created_at
         FROM products p
         JOIN categories c ON c.id = p.category_id
         ${whereClause}
@@ -86,7 +86,7 @@ export function createProductsRouter(db) {
       const result = await db.query(
         `SELECT p.id, p.category_id, c.name AS category_name, c.slug AS category_slug,
                 p.title, p.short_desc, p.full_desc, p.price::float AS price,
-                p.mc_versions, p.server_core, p.image_url, p.is_active, p.created_at
+                p.mc_versions, p.server_core, p.image_url, p.keys_total, p.keys_left, p.is_active, p.created_at
          FROM products p
          JOIN categories c ON c.id = p.category_id
          WHERE p.id = $1`,
@@ -113,6 +113,8 @@ export function createProductsRouter(db) {
         mc_versions,
         server_core,
         image_url,
+        keys_total = null,
+        keys_left = null,
         is_active = true,
       } = req.body || {};
 
@@ -132,12 +134,15 @@ export function createProductsRouter(db) {
         return res.status(400).json({ message: 'Указана несуществующая категория' });
       }
 
+      const parsedKeysTotal = keys_total === '' || keys_total == null ? null : Math.max(0, Math.floor(Number(keys_total)));
+      const parsedKeysLeft = keys_left === '' || keys_left == null ? null : Math.max(0, Math.floor(Number(keys_left)));
+
       const insertRes = await db.query(
         `INSERT INTO products
-         (category_id, title, short_desc, full_desc, price, mc_versions, server_core, image_url, is_active)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         (category_id, title, short_desc, full_desc, price, mc_versions, server_core, image_url, keys_total, keys_left, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          RETURNING id, category_id, title, short_desc, full_desc, price::float AS price,
-                   mc_versions, server_core, image_url, is_active, created_at`,
+                   mc_versions, server_core, image_url, keys_total, keys_left, is_active, created_at`,
         [
           Number(category_id),
           String(title).trim(),
@@ -147,6 +152,8 @@ export function createProductsRouter(db) {
           String(mc_versions).trim(),
           String(server_core).trim(),
           image_url ? String(image_url).trim() : '/images/anarchy-core.png',
+          parsedKeysTotal,
+          parsedKeysLeft,
           Boolean(is_active),
         ]
       );
@@ -178,6 +185,8 @@ export function createProductsRouter(db) {
         mc_versions,
         server_core,
         image_url,
+        keys_total = null,
+        keys_left = null,
         is_active = true,
       } = req.body || {};
 
@@ -197,13 +206,17 @@ export function createProductsRouter(db) {
         return res.status(400).json({ message: 'Указана несуществующая категория' });
       }
 
+      const parsedKeysTotal = keys_total === '' || keys_total == null ? null : Math.max(0, Math.floor(Number(keys_total)));
+      const parsedKeysLeft = keys_left === '' || keys_left == null ? null : Math.max(0, Math.floor(Number(keys_left)));
+
       const updateRes = await db.query(
         `UPDATE products
          SET category_id = $1, title = $2, short_desc = $3, full_desc = $4,
-             price = $5, mc_versions = $6, server_core = $7, image_url = $8, is_active = $9
-         WHERE id = $10
+             price = $5, mc_versions = $6, server_core = $7, image_url = $8,
+             keys_total = $9, keys_left = $10, is_active = $11
+         WHERE id = $12
          RETURNING id, category_id, title, short_desc, full_desc, price::float AS price,
-                   mc_versions, server_core, image_url, is_active, created_at`,
+                   mc_versions, server_core, image_url, keys_total, keys_left, is_active, created_at`,
         [
           Number(category_id),
           String(title).trim(),
@@ -213,6 +226,8 @@ export function createProductsRouter(db) {
           String(mc_versions).trim(),
           String(server_core).trim(),
           image_url ? String(image_url).trim() : '/images/anarchy-core.png',
+          parsedKeysTotal,
+          parsedKeysLeft,
           Boolean(is_active),
           id,
         ]

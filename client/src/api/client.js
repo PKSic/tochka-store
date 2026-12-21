@@ -9,7 +9,7 @@ import {
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 const IS_PREVIEW = import.meta.env.VITE_PREVIEW_MODE === 'true';
 
-const STORE_KEY = 'tochka_preview_db_v4';
+const STORE_KEY = 'tochka_preview_db_v5';
 const TOKEN_KEY = 'tochka_token';
 
 function loadPreviewDb() {
@@ -207,6 +207,8 @@ export const api = {
       server_core: payload.server_core.trim(),
       image_url: payload.image_url || '/images/anarchy-core.png',
       image_bw_url: (payload.image_url || '/images/anarchy-core.png').replace(/\.png$/, '-bw.png'),
+      keys_total: payload.keys_total === '' || payload.keys_total == null ? null : Math.max(0, Math.floor(Number(payload.keys_total))),
+      keys_left: payload.keys_left === '' || payload.keys_left == null ? null : Math.max(0, Math.floor(Number(payload.keys_left))),
       is_active: payload.is_active !== false,
       created_at: new Date().toISOString(),
     };
@@ -243,6 +245,8 @@ export const api = {
       server_core: payload.server_core.trim(),
       image_url: payload.image_url || db.products[idx].image_url,
       image_bw_url: (payload.image_url || db.products[idx].image_url).replace(/\.png$/, '-bw.png'),
+      keys_total: payload.keys_total === '' || payload.keys_total == null ? null : Math.max(0, Math.floor(Number(payload.keys_total))),
+      keys_left: payload.keys_left === '' || payload.keys_left == null ? null : Math.max(0, Math.floor(Number(payload.keys_left))),
       is_active: payload.is_active !== false,
     };
     db.products[idx] = updated;
@@ -355,10 +359,20 @@ export const api = {
     }
 
     let total = 0;
+    const keyUpdates = [];
     const orderItems = items.map((entry, idx) => {
       const product = db.products.find((p) => p.id === Number(entry.product_id));
       if (!product) throw makePreviewError(404, 'Товар не найден');
       const qty = Math.max(1, Number(entry.quantity) || 1);
+      if (product.keys_left !== null && product.keys_left !== undefined) {
+        if (product.keys_left <= 0) {
+          throw makePreviewError(400, `Ключи для товара «${product.title}» закончились`);
+        }
+        if (qty > product.keys_left) {
+          throw makePreviewError(400, `Для товара «${product.title}» доступно только ${product.keys_left} ключей`);
+        }
+        keyUpdates.push({ product, qty });
+      }
       const price = Number(product.price);
       total += price * qty;
       return {
@@ -368,6 +382,10 @@ export const api = {
         quantity: qty,
         price_at_purchase: price,
       };
+    });
+
+    keyUpdates.forEach(({ product, qty }) => {
+      product.keys_left = Math.max(0, Number(product.keys_left) - qty);
     });
 
     const nextId = db.orders.reduce((max, o) => Math.max(max, o.id), 1000) + 1;

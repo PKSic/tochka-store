@@ -28,6 +28,8 @@ export function ProductFormModal({ product, categories, onClose, onSave }) {
     mc_versions: product?.mc_versions || '1.20.4',
     server_core: product?.server_core || 'Paper',
     image_url: product?.image_url || AVAILABLE_IMAGES[0],
+    keys_total: product?.keys_total ?? '',
+    keys_left: product?.keys_left ?? '',
     is_active: product?.is_active !== false,
   });
   const [error, setError] = useState('');
@@ -178,8 +180,39 @@ export function ProductFormModal({ product, categories, onClose, onSave }) {
                   { value: 'Purpur', label: 'Purpur' },
                   { value: 'Spigot', label: 'Spigot' },
                   { value: 'Fabric', label: 'Fabric' },
+                  { value: 'Forge', label: 'Forge' },
                   { value: 'NeoForge', label: 'NeoForge' },
                 ]}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
+                Лимит ключей (всего)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.keys_total}
+                onChange={(e) => handleChange('keys_total', e.target.value)}
+                placeholder="Без лимита"
+                className="ui-input font-mono-tech w-full rounded-xl px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">
+                Осталось ключей
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.keys_left}
+                onChange={(e) => handleChange('keys_left', e.target.value)}
+                placeholder="Без лимита"
+                className="ui-input font-mono-tech w-full rounded-xl px-3 py-2 text-sm"
               />
             </div>
 

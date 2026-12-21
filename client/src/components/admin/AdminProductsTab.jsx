@@ -148,6 +148,14 @@ export function AdminProductsTab() {
                       <span>{product.category_name}</span>
                       <span>·</span>
                       <span className="font-mono-tech">{product.mc_versions}</span>
+                      {product.keys_left !== null && product.keys_left !== undefined && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono-tech text-[var(--text-primary)]">
+                            Ключи: {product.keys_left}/{product.keys_total ?? product.keys_left}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -226,7 +234,14 @@ export function AdminProductsTab() {
                         />
                         <div className="min-w-0">
                           <div className="font-semibold text-[var(--text-primary)]">{product.title}</div>
-                          <div className="font-mono-tech text-[11px] text-[var(--text-muted)]">ID #{product.id}</div>
+                          <div className="flex flex-wrap items-center gap-2 font-mono-tech text-[11px] text-[var(--text-muted)]">
+                            <span>ID #{product.id}</span>
+                            {product.keys_left !== null && product.keys_left !== undefined && (
+                              <span className="rounded border border-[var(--border)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--text-primary)]">
+                                Ключи: {product.keys_left}/{product.keys_total ?? product.keys_left}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </td>

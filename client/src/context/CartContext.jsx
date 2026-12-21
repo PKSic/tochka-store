@@ -23,41 +23,96 @@ export function CartProvider({ children }) {
   }, [items]);
 
   const addItem = (product, qty = 1) => {
-    setItems((prev) => {
-      const existing = prev.find((item) => item.id === product.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + qty }
-            : item
+    const maxKeys =
+      product.keys_left !== null && product.keys_left !== undefined
+        ? Math.max(0, Number(product.keys_left))
+        : null;
+
+    if (maxKeys !== null && maxKeys <= 0) {
+      return { ok: false, reason: 'out_of_stock', limit: 0 };
+    }
+
+    const existing = items.find((item) => item.id === product.id);
+    if (existing) {
+      const nextQty = existing.quantity + qty;
+      if (maxKeys !== null && nextQty > maxKeys) {
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === product.id
+              ? {
+                  ...item,
+                  quantity: Math.min(item.quantity, maxKeys) || maxKeys,
+                  keys_left: maxKeys,
+                  keys_total: product.keys_total ?? item.keys_total ?? null,
+                }
+              : item
+          )
         );
+        return { ok: false, reason: 'limit', limit: maxKeys };
       }
-      return [
-        ...prev,
-        {
-          id: product.id,
-          title: product.title,
-          price: Number(product.price),
-          image_url: product.image_url,
-          category_name: product.category_name,
-          mc_versions: product.mc_versions,
-          server_core: product.server_core,
-          quantity: qty,
-        },
-      ];
-    });
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === product.id
+            ? {
+                ...item,
+                quantity: nextQty,
+                keys_left: maxKeys,
+                keys_total: product.keys_total ?? item.keys_total ?? null,
+              }
+            : item
+        )
+      );
+      return { ok: true, quantity: nextQty };
+    }
+
+    const initialQty = maxKeys !== null ? Math.min(qty, maxKeys) : qty;
+    setItems((prev) => [
+      ...prev,
+      {
+        id: product.id,
+        title: product.title,
+        price: Number(product.price),
+        image_url: product.image_url,
+        category_name: product.category_name,
+        category_slug: product.category_slug,
+        mc_versions: product.mc_versions,
+        server_core: product.server_core,
+        keys_left: maxKeys,
+        keys_total: product.keys_total ?? null,
+        quantity: initialQty,
+      },
+    ]);
+    return { ok: true, quantity: initialQty };
   };
 
-  const updateQuantity = (productId, nextQty) => {
+  const updateQuantity = (productId, nextQty, maxLimit = null) => {
     if (nextQty <= 0) {
       removeItem(productId);
-      return;
+      return { ok: true, quantity: 0 };
+    }
+    const current = items.find((item) => item.id === productId);
+    const limit =
+      maxLimit !== null && maxLimit !== undefined
+        ? Number(maxLimit)
+        : current?.keys_left !== null && current?.keys_left !== undefined
+        ? Number(current.keys_left)
+        : null;
+
+    if (limit !== null && nextQty > limit) {
+      return { ok: false, reason: 'limit', limit };
     }
     setItems((prev) =>
       prev.map((item) =>
-        item.id === productId ? { ...item, quantity: nextQty } : item
+        item.id === productId
+          ? {
+              ...item,
+              quantity: nextQty,
+              ...(maxLimit !== null && maxLimit !== undefined ? { keys_left: Number(maxLimit) } : {}),
+            }
+          : item
       )
     );
+    return { ok: true, quantity: nextQty };
   };
 
   const removeItem = (productId) => {

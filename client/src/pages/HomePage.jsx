@@ -11,6 +11,7 @@ import {
   Download,
   Map as MapIcon,
   Paintbrush,
+  Puzzle,
   QrCode,
   RefreshCw,
   Search,
@@ -32,6 +33,7 @@ const CATEGORY_ICONS = {
   plugins: Cpu,
   maps: MapIcon,
   resourcepacks: Paintbrush,
+  mods: Puzzle,
 };
 
 const CATEGORY_DESCRIPTIONS = {
@@ -39,6 +41,7 @@ const CATEGORY_DESCRIPTIONS = {
   plugins: 'Лёгкие модули для Paper и Spigot',
   maps: 'Авторские спавны, хабы и PvP-арены',
   resourcepacks: '3D-модели, UI и текстуры 32×32',
+  mods: 'Моды для Fabric, Forge и NeoForge',
 };
 
 const PROCESS_STEPS = [
@@ -209,7 +212,7 @@ export function HomePage() {
               <path d="M0 3 H160" stroke="var(--border-strong)" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
           </div>
-          <div data-reveal className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-reveal className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {categories.map((cat) => {
               const Icon = CATEGORY_ICONS[cat.slug] || Blocks;
               return (
@@ -291,7 +294,7 @@ export function HomePage() {
               <path d="M0 2 H140" stroke="var(--border-strong)" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
           </div>
-          <div data-reveal className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-reveal className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {PROCESS_STEPS.map((step) => {
               const Icon = step.icon;
               return (
@@ -370,12 +373,12 @@ export function HomePage() {
               <article
                 key={review.name}
                 data-reveal-item
-                className={`glass-card flex flex-col justify-between rounded-2xl p-5 sm:p-6 ${
+                className={`glass-card flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-5 sm:p-6 ${
                   idx === 2 ? 'md:col-span-2 lg:col-span-1' : ''
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono-tech rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]">
                       {review.product}
                     </span>
@@ -385,7 +388,7 @@ export function HomePage() {
                       ))}
                     </div>
                   </div>
-                  <p className="mt-4 text-sm leading-relaxed text-[var(--text-primary)]">
+                  <p className="mt-4 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-[var(--text-primary)]">
                     «{review.text}»
                   </p>
                 </div>
