@@ -9,6 +9,8 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [showPolicy, setShowPolicy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -39,10 +41,14 @@ export function RegisterPage() {
       setError('Пароли не совпадают');
       return;
     }
+    if (!privacyConsent) {
+      setError('Необходимо дать согласие на хранение и обработку персональных данных');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      const user = await register({ username, email, password });
+      const user = await register({ username, email, password, privacy_consent: privacyConsent });
       showToast(`Аккаунт ${user.username} создан`);
       navigate(redirectTo, { replace: true });
     } catch (err) {
@@ -145,9 +151,40 @@ export function RegisterPage() {
             />
           </div>
 
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)]/60 p-3">
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <input
+                id="reg-consent"
+                type="checkbox"
+                checked={privacyConsent}
+                onChange={(e) => setPrivacyConsent(e.target.checked)}
+                required
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-[var(--border-strong)] accent-[var(--accent)] cursor-pointer"
+              />
+              <span>
+                Я даю согласие на{' '}
+                <button
+                  type="button"
+                  onClick={() => setShowPolicy((prev) => !prev)}
+                  className="font-semibold text-[var(--text-primary)] underline hover:opacity-80 cursor-pointer"
+                >
+                  хранение и обработку персональных данных
+                </button>{' '}
+                (никнейм, email, история заказов) для работы сервиса Точка.
+              </span>
+            </label>
+            {showPolicy && (
+              <div className="mt-2.5 border-t border-[var(--border)] pt-2.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                Данные используются только для авторизации, оформления и выдачи цифровых заказов, а также
+                связи с поддержкой. Передача третьим лицам не осуществляется. В любой момент вы можете
+                изменить данные в личном кабинете или запросить удаление аккаунта у администратора.
+              </div>
+            )}
+          </div>
+
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !privacyConsent}
             className="w-full rounded-xl bg-[var(--accent)] py-2.5 text-sm font-bold text-[var(--accent-fg)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent-hover)] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
           >
             {submitting ? 'Создание аккаунта...' : 'Зарегистрироваться'}

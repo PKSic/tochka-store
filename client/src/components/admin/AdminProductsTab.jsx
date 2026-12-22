@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { formatPrice } from '../../utils/format';
 import { AdminTableSkeleton } from '../Skeletons';
+import { CustomSelect } from '../CustomSelect';
 import { ProductFormModal } from './ProductFormModal';
 
 const ADMIN_PAGE_SIZE = 15;
@@ -16,6 +17,7 @@ export function AdminProductsTab() {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [visibilityFilter, setVisibilityFilter] = useState('all');
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
@@ -38,11 +40,13 @@ export function AdminProductsTab() {
     loadData();
   }, []);
 
-  const filtered = search.trim()
-    ? products.filter((p) =>
-        p.title.toLowerCase().includes(search.trim().toLowerCase())
-      )
-    : products;
+  const filtered = products.filter((p) => {
+    const matchesSearch = !search.trim() || p.title.toLowerCase().includes(search.trim().toLowerCase());
+    const matchesVisibility =
+      visibilityFilter === 'all' ||
+      (visibilityFilter === 'active' ? Boolean(p.is_active) : !p.is_active);
+    return matchesSearch && matchesVisibility;
+  });
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -64,11 +68,24 @@ export function AdminProductsTab() {
     loadData();
   };
 
+  const handleToggleVisibility = async (product) => {
+    const nextActive = !product.is_active;
+    try {
+      await api.toggleProductVisibility(product.id, nextActive);
+      setProducts((prev) =>
+        prev.map((p) => (p.id === product.id ? { ...p, is_active: nextActive } : p))
+      );
+      showToast(nextActive ? `Товар «${product.title}» показан` : `Товар «${product.title}» скрыт`);
+    } catch (err) {
+      showToast(err.message || 'Не удалось изменить видимость', 'error');
+    }
+  };
+
   const handleDelete = async (product) => {
-    if (!window.confirm(`Удалить товар «${product.title}»?`)) return;
+    if (!window.confirm(`Переместить товар «${product.title}» в корзину?`)) return;
     try {
       await api.deleteProduct(product.id);
-      showToast('Товар удалён');
+      showToast('Товар перемещён в корзину');
       loadData();
     } catch (err) {
       showToast(err.message || 'Ошибка удаления', 'error');
@@ -106,6 +123,20 @@ export function AdminProductsTab() {
               className="ui-input w-full rounded-xl py-2 pl-8 pr-3 text-xs sm:py-1.5"
             />
           </div>
+          <CustomSelect
+            size="sm"
+            value={visibilityFilter}
+            onChange={(val) => {
+              setVisibilityFilter(val);
+              setPage(1);
+            }}
+            ariaLabel="Фильтр видимости товаров"
+            options={[
+              { value: 'all', label: 'Все товары' },
+              { value: 'active', label: 'Активные' },
+              { value: 'hidden', label: 'Скрытые' },
+            ]}
+          />
         </div>
 
         <button
@@ -183,6 +214,15 @@ export function AdminProductsTab() {
                   </div>
 
                   <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleVisibility(product)}
+                      title={product.is_active ? 'Скрыть товар' : 'Показать товар'}
+                      aria-label={product.is_active ? `Скрыть ${product.title}` : `Показать ${product.title}`}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] active:scale-[0.95] cursor-pointer"
+                    >
+                      {product.is_active ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -275,6 +315,15 @@ export function AdminProductsTab() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleVisibility(product)}
+                          title={product.is_active ? 'Скрыть товар' : 'Показать товар'}
+                          aria-label={product.is_active ? `Скрыть ${product.title}` : `Показать ${product.title}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition-[border-color,color,transform] duration-150 hover:border-[var(--border-hover)] hover:text-[var(--text-primary)] active:scale-[0.95] cursor-pointer"
+                        >
+                          {product.is_active ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                        </button>
                         <button
                           type="button"
                           onClick={() => {

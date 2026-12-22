@@ -5,6 +5,7 @@ import { createCategoriesRouter } from './routes/categories.js';
 import { createProductsRouter } from './routes/products.js';
 import { createOrdersRouter } from './routes/orders.js';
 import { createUsersRouter } from './routes/users.js';
+import { createAdminLogsRouter } from './routes/adminLogs.js';
 
 export function createApp(db) {
   const app = express();
@@ -27,6 +28,7 @@ export function createApp(db) {
   app.use('/api/products', createProductsRouter(db));
   app.use('/api/orders', createOrdersRouter(db));
   app.use('/api/users', createUsersRouter(db));
+  app.use('/api/admin-logs', createAdminLogsRouter(db));
 
   app.use((_req, res) => {
     res.status(404).json({ message: 'Маршрут не найден' });

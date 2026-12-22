@@ -65,6 +65,12 @@ export function AuthProvider({ children }) {
     return res.user;
   };
 
+  const updateProfile = async (payload) => {
+    const res = await api.updateProfile(payload);
+    saveSession(res.token, res.user);
+    return res.user;
+  };
+
   const logout = () => {
     try {
       localStorage.removeItem(TOKEN_KEY);
@@ -88,6 +94,7 @@ export function AuthProvider({ children }) {
         isStaff,
         login,
         register,
+        updateProfile,
         logout,
       }}
     >

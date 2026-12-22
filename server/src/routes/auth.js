@@ -8,7 +8,7 @@ export function createAuthRouter(db) {
 
   router.post('/register', async (req, res, next) => {
     try {
-      const { username, email, password } = req.body || {};
+      const { username, email, password, privacy_consent } = req.body || {};
       if (!username || String(username).trim().length < 3) {
         return res.status(400).json({ message: 'Никнейм должен содержать минимум 3 символа' });
       }
@@ -18,6 +18,9 @@ export function createAuthRouter(db) {
       }
       if (!password || String(password).length < 6) {
         return res.status(400).json({ message: 'Пароль должен содержать минимум 6 символов' });
+      }
+      if (privacy_consent !== true) {
+        return res.status(400).json({ message: 'Необходимо согласие на хранение и обработку персональных данных' });
       }
 
       const existing = await db.query('SELECT id FROM users WHERE email = $1', [cleanEmail]);
@@ -32,10 +35,10 @@ export function createAuthRouter(db) {
 
       const passwordHash = await bcrypt.hash(String(password), 10);
       const insertRes = await db.query(
-        `INSERT INTO users (role_id, username, email, password_hash)
-         VALUES ($1, $2, $3, $4)
-         RETURNING id, role_id, username, email, is_blocked, created_at`,
-        [roleRes.rows[0].id, String(username).trim(), cleanEmail, passwordHash]
+        `INSERT INTO users (role_id, username, email, password_hash, privacy_consent)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, role_id, username, email, is_blocked, privacy_consent, created_at`,
+        [roleRes.rows[0].id, String(username).trim(), cleanEmail, passwordHash, true]
       );
 
       const user = { ...insertRes.rows[0], role: roleRes.rows[0].name };
@@ -118,6 +121,47 @@ export function createAuthRouter(db) {
         return res.status(403).json({ message: 'Аккаунт заблокирован администратором' });
       }
       return res.json(result.rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.patch('/me', authenticateToken, async (req, res, next) => {
+    try {
+      const { username, email } = req.body || {};
+      const cleanName = String(username || '').trim();
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (cleanName.length < 3) {
+        return res.status(400).json({ message: 'Никнейм должен содержать минимум 3 символа' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(400).json({ message: 'Введите корректный email' });
+      }
+      const dup = await db.query(
+        'SELECT id FROM users WHERE email = $1 AND id <> $2',
+        [cleanEmail, req.user.id]
+      );
+      if (dup.rows.length > 0) {
+        return res.status(409).json({ message: 'Этот email уже используется другим аккаунтом' });
+      }
+      const updateRes = await db.query(
+        `UPDATE users u
+         SET username = $1, email = $2
+         FROM roles r
+         WHERE u.id = $3 AND r.id = u.role_id
+         RETURNING u.id, u.role_id, u.username, u.email, u.is_blocked, u.created_at, r.name AS role`,
+        [cleanName, cleanEmail, req.user.id]
+      );
+      if (updateRes.rows.length === 0) {
+        return res.status(404).json({ message: 'Пользователь не найден' });
+      }
+      const user = updateRes.rows[0];
+      const token = jwt.sign(
+        { id: user.id, username: user.username, email: user.email, role: user.role },
+        getJwtSecret(),
+        { expiresIn: '7d' }
+      );
+      return res.json({ token, user });
     } catch (err) {
       return next(err);
     }

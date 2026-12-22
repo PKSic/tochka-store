@@ -13,6 +13,7 @@ import { CartPage } from './pages/CartPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { OrdersPage } from './pages/OrdersPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
@@ -37,6 +38,14 @@ export function App() {
                       element={
                         <ProtectedRoute roles={['user', 'manager', 'admin']}>
                           <OrdersPage />
+                        </ProtectedRoute>
+                      }
+                    />
+                    <Route
+                      path="/profile"
+                      element={
+                        <ProtectedRoute roles={['user', 'manager', 'admin']}>
+                          <ProfilePage />
                         </ProtectedRoute>
                       }
                     />

@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(255) UNIQUE NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
   is_blocked BOOLEAN NOT NULL DEFAULT FALSE,
+  privacy_consent BOOLEAN NOT NULL DEFAULT FALSE,
+  deleted_at TIMESTAMP DEFAULT NULL,
+  deleted_by INTEGER DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
@@ -33,6 +36,8 @@ CREATE TABLE IF NOT EXISTS products (
   keys_total INTEGER DEFAULT NULL,
   keys_left INTEGER DEFAULT NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  deleted_at TIMESTAMP DEFAULT NULL,
+  deleted_by INTEGER DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
@@ -41,6 +46,8 @@ CREATE TABLE IF NOT EXISTS orders (
   user_id INTEGER NOT NULL REFERENCES users(id),
   total_price DECIMAL(10, 2) NOT NULL,
   status VARCHAR(50) NOT NULL DEFAULT 'new',
+  deleted_at TIMESTAMP DEFAULT NULL,
+  deleted_by INTEGER DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
@@ -50,4 +57,15 @@ CREATE TABLE IF NOT EXISTS order_items (
   product_id INTEGER NOT NULL REFERENCES products(id),
   quantity INTEGER NOT NULL DEFAULT 1,
   price_at_purchase DECIMAL(10, 2) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_logs (
+  id SERIAL PRIMARY KEY,
+  actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  actor_name VARCHAR(255) NOT NULL,
+  action VARCHAR(100) NOT NULL,
+  entity_type VARCHAR(50) NOT NULL,
+  entity_id INTEGER,
+  details TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );

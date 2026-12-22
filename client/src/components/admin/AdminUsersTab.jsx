@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Ban, CheckCircle2, Search } from 'lucide-react';
+import { Ban, CheckCircle2, Search, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -13,6 +13,8 @@ export function AdminUsersTab() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [accessFilter, setAccessFilter] = useState('all');
 
   useEffect(() => {
     setLoading(true);
@@ -52,19 +54,35 @@ export function AdminUsersTab() {
     }
   };
 
+  const handleDeleteUser = async (targetUser) => {
+    if (!window.confirm(`Переместить пользователя «${targetUser.username}» в корзину?`)) return;
+    try {
+      await api.deleteUser(targetUser.id);
+      setUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
+      showToast(`Пользователь ${targetUser.username} перемещён в корзину`);
+    } catch (err) {
+      showToast(err.message || 'Не удалось удалить пользователя', 'error');
+    }
+  };
+
   if (loading) {
     return <AdminTableSkeleton rows={3} />;
   }
 
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredUsers = normalizedSearch
-    ? users.filter(
-        (u) =>
-          (u.username || '').toLowerCase().includes(normalizedSearch) ||
-          (u.email || '').toLowerCase().includes(normalizedSearch) ||
-          (u.role || '').toLowerCase().includes(normalizedSearch)
-      )
-    : users;
+  const filteredUsers = users.filter((u) => {
+    const matchesRole = roleFilter === 'all' || u.role === roleFilter;
+    const matchesAccess =
+      accessFilter === 'all' ||
+      (accessFilter === 'blocked' ? Boolean(u.is_blocked) : !u.is_blocked);
+    if (!matchesRole || !matchesAccess) return false;
+    if (!normalizedSearch) return true;
+    return (
+      (u.username || '').toLowerCase().includes(normalizedSearch) ||
+      (u.email || '').toLowerCase().includes(normalizedSearch) ||
+      (u.role || '').toLowerCase().includes(normalizedSearch)
+    );
+  });
 
   return (
     <>
@@ -87,6 +105,30 @@ export function AdminUsersTab() {
             className="ui-input w-full rounded-xl py-1.5 pl-8 pr-3 text-xs sm:text-sm"
           />
         </div>
+        <CustomSelect
+          size="sm"
+          value={roleFilter}
+          onChange={setRoleFilter}
+          ariaLabel="Фильтр по роли"
+          options={[
+            { value: 'all', label: 'Все роли' },
+            ...Object.entries(ROLE_META).map(([roleKey, meta]) => ({
+              value: roleKey,
+              label: meta.label,
+            })),
+          ]}
+        />
+        <CustomSelect
+          size="sm"
+          value={accessFilter}
+          onChange={setAccessFilter}
+          ariaLabel="Фильтр по доступу"
+          options={[
+            { value: 'all', label: 'Все статусы' },
+            { value: 'active', label: 'Активные' },
+            { value: 'blocked', label: 'Заблокированные' },
+          ]}
+        />
       </div>
 
       {filteredUsers.length === 0 ? (
@@ -144,27 +186,38 @@ export function AdminUsersTab() {
                   }))}
                 />
                 {!isSelf && (
-                  <button
-                    type="button"
-                    onClick={() => handleToggleBlock(u)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                      u.is_blocked
-                        ? 'border-emerald-600/40 bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
-                        : 'border-red-500/40 bg-red-500/12 text-red-700 hover:bg-red-500/20 dark:text-red-300'
-                    }`}
-                  >
-                    {u.is_blocked ? (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Разблокировать
-                      </>
-                    ) : (
-                      <>
-                        <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                        Заблокировать
-                      </>
-                    )}
-                  </button>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBlock(u)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        u.is_blocked
+                          ? 'border-emerald-600/40 bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'border-red-500/40 bg-red-500/12 text-red-700 hover:bg-red-500/20 dark:text-red-300'
+                      }`}
+                    >
+                      {u.is_blocked ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Разблокировать
+                        </>
+                      ) : (
+                        <>
+                          <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                          Заблокировать
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteUser(u)}
+                      title="Переместить в корзину"
+                      aria-label={`Удалить ${u.username}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--danger)] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -238,27 +291,38 @@ export function AdminUsersTab() {
                   {isSelf ? (
                     <span className="text-xs text-[var(--text-muted)]">—</span>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleBlock(u)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        u.is_blocked
-                          ? 'border-emerald-600/40 bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
-                          : 'border-red-500/40 bg-red-500/12 text-red-700 hover:bg-red-500/20 dark:text-red-300'
-                      }`}
-                    >
-                      {u.is_blocked ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Разблокировать
-                        </>
-                      ) : (
-                        <>
-                          <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                          Заблокировать
-                        </>
-                      )}
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBlock(u)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                          u.is_blocked
+                            ? 'border-emerald-600/40 bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                            : 'border-red-500/40 bg-red-500/12 text-red-700 hover:bg-red-500/20 dark:text-red-300'
+                        }`}
+                      >
+                        {u.is_blocked ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Разблокировать
+                          </>
+                        ) : (
+                          <>
+                            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                            Заблокировать
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteUser(u)}
+                        title="Переместить в корзину"
+                        aria-label={`Удалить ${u.username}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--danger)] cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   )}
                 </td>
               </tr>

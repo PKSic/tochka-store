@@ -218,13 +218,17 @@ export function Header() {
           <div className="hidden lg:flex items-center gap-2">
             {isAuthenticated ? (
               <div className="flex items-center gap-2">
-                <div className="flex h-9 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs">
+                <Link
+                  to="/profile"
+                  title="Личный кабинет"
+                  className="flex h-9 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 text-xs transition-[border-color,background-color] duration-150 hover:border-[var(--border-hover)]"
+                >
                   <User className="h-3.5 w-3.5 text-[var(--text-primary)]" />
                   <span className="font-semibold text-[var(--text-primary)]">{user.username}</span>
                   <span className="font-mono-tech rounded-md border border-[var(--border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] uppercase text-[var(--text-secondary)]">
                     {user.role}
                   </span>
-                </div>
+                </Link>
                 <button
                   type="button"
                   onClick={logout}
@@ -300,6 +304,11 @@ export function Header() {
               <NavLink to="/catalog" className={mobileNavLinkClass} onClick={() => setMobileOpen(false)}>
                 Каталог
               </NavLink>
+              {isAuthenticated && (
+                <NavLink to="/profile" className={mobileNavLinkClass} onClick={() => setMobileOpen(false)}>
+                  Личный кабинет
+                </NavLink>
+              )}
               {isAuthenticated && (
                 <NavLink to="/orders" className={mobileNavLinkClass} onClick={() => setMobileOpen(false)}>
                   Мои заказы

@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, Trash2 } from 'lucide-react';
 import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { formatDate, formatPrice, ORDER_STATUS_META } from '../../utils/format';
 import { AdminTableSkeleton } from '../Skeletons';
 import { CustomSelect } from '../CustomSelect';
 
 export function AdminOrdersTab() {
+  const { isAdmin } = useAuth();
   const { showToast } = useToast();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const loadOrders = () => {
     setLoading(true);
@@ -37,6 +40,17 @@ export function AdminOrdersTab() {
     }
   };
 
+  const handleDeleteOrder = async (order) => {
+    if (!window.confirm(`Переместить заказ #ТОЧКА-${order.id} в корзину?`)) return;
+    try {
+      await api.deleteOrder(order.id);
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
+      showToast(`Заказ #${order.id} перемещён в корзину`);
+    } catch (err) {
+      showToast(err.message || 'Не удалось удалить заказ', 'error');
+    }
+  };
+
   if (loading) {
     return <AdminTableSkeleton rows={4} />;
   }
@@ -50,19 +64,20 @@ export function AdminOrdersTab() {
   }
 
   const normalizedSearch = search.trim().toLowerCase();
-  const filteredOrders = normalizedSearch
-    ? orders.filter((order) => {
-        const orderRef = `#точка-${order.id}`;
-        const itemsText = (order.items || []).map((i) => i.product_title).join(' ');
-        return (
-          orderRef.includes(normalizedSearch) ||
-          String(order.id).includes(normalizedSearch) ||
-          (order.username || '').toLowerCase().includes(normalizedSearch) ||
-          (order.email || '').toLowerCase().includes(normalizedSearch) ||
-          itemsText.toLowerCase().includes(normalizedSearch)
-        );
-      })
-    : orders;
+  const filteredOrders = orders.filter((order) => {
+    const matchesStatus = statusFilter === 'all' || order.status === statusFilter;
+    if (!matchesStatus) return false;
+    if (!normalizedSearch) return true;
+    const orderRef = `#точка-${order.id}`;
+    const itemsText = (order.items || []).map((i) => i.product_title).join(' ');
+    return (
+      orderRef.includes(normalizedSearch) ||
+      String(order.id).includes(normalizedSearch) ||
+      (order.username || '').toLowerCase().includes(normalizedSearch) ||
+      (order.email || '').toLowerCase().includes(normalizedSearch) ||
+      itemsText.toLowerCase().includes(normalizedSearch)
+    );
+  });
 
   return (
     <>
@@ -85,6 +100,20 @@ export function AdminOrdersTab() {
             className="ui-input w-full rounded-xl py-1.5 pl-8 pr-3 text-xs sm:text-sm"
           />
         </div>
+        <CustomSelect
+          size="sm"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          ariaLabel="Фильтр по статусу заказа"
+          options={[
+            { value: 'all', label: 'Все статусы' },
+            ...Object.entries(ORDER_STATUS_META).map(([key, meta]) => ({
+              value: key,
+              label: meta.label,
+              dotClass: meta.dotClass,
+            })),
+          ]}
+        />
       </div>
 
       {filteredOrders.length === 0 ? (
@@ -131,10 +160,10 @@ export function AdminOrdersTab() {
               ))}
             </ul>
 
-            <div className="mt-3 pt-1">
+            <div className="mt-3 flex items-center gap-2 pt-1">
               <CustomSelect
                 size="sm"
-                className={`w-full ${ORDER_STATUS_META[order.status]?.selectClass || ''}`}
+                className={`flex-1 ${ORDER_STATUS_META[order.status]?.selectClass || ''}`}
                 value={order.status}
                 onChange={(val) => handleStatusChange(order.id, val)}
                 ariaLabel={`Статус заказа #${order.id}`}
@@ -144,6 +173,17 @@ export function AdminOrdersTab() {
                   dotClass: meta.dotClass,
                 }))}
               />
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteOrder(order)}
+                  title="Переместить в корзину"
+                  aria-label={`Удалить заказ #${order.id}`}
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--danger)] cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -158,6 +198,7 @@ export function AdminOrdersTab() {
             <th className="px-4 py-3.5">Состав</th>
             <th className="px-4 py-3.5">Сумма</th>
             <th className="px-4 py-3.5">Статус</th>
+            {isAdmin && <th className="px-4 py-3.5 text-right">Удалить</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--border)]">
@@ -211,6 +252,19 @@ export function AdminOrdersTab() {
                   }))}
                 />
               </td>
+              {isAdmin && (
+                <td className="px-4 py-3.5 align-top text-right">
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteOrder(order)}
+                    title="Переместить в корзину"
+                    aria-label={`Удалить заказ #${order.id}`}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--danger)] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

@@ -1,22 +1,29 @@
 import { useEffect, useState } from 'react';
-import { Box, ClipboardList, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { Box, ClipboardList, History, ShieldCheck, Trash2, Users, Wallet } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatPrice } from '../utils/format';
 import { AdminProductsTab } from '../components/admin/AdminProductsTab';
 import { AdminOrdersTab } from '../components/admin/AdminOrdersTab';
 import { AdminUsersTab } from '../components/admin/AdminUsersTab';
+import { AdminLogsTab } from '../components/admin/AdminLogsTab';
+import { AdminTrashTab } from '../components/admin/AdminTrashTab';
 
 export function AdminPage() {
   const { user, isAdmin } = useAuth();
   const [activeTab, setActiveTab] = useState('products');
   const [stats, setStats] = useState({ revenue: 0, ordersCount: 0, thirdCount: 0 });
+  const [trashCount, setTrashCount] = useState(0);
 
   useEffect(() => {
     let active = true;
-    const requests = [api.getAllOrders(), isAdmin ? api.getUsers() : api.getProducts({ includeInactive: true })];
+    const requests = [
+      api.getAllOrders(),
+      isAdmin ? api.getUsers() : api.getProducts({ includeInactive: true }),
+      ...(isAdmin ? [api.getTrash().catch(() => ({ products: [], orders: [], users: [] }))] : []),
+    ];
     Promise.all(requests)
-      .then(([orders, thirdList]) => {
+      .then(([orders, thirdList, trashData]) => {
         if (!active) return;
         const revenue = orders.reduce((sum, o) => sum + Number(o.total_price || 0), 0);
         setStats({
@@ -24,6 +31,13 @@ export function AdminPage() {
           ordersCount: orders.length,
           thirdCount: thirdList.length,
         });
+        if (trashData) {
+          setTrashCount(
+            (trashData.products?.length || 0) +
+              (trashData.orders?.length || 0) +
+              (trashData.users?.length || 0)
+          );
+        }
       })
       .catch(() => {});
     return () => {
@@ -35,6 +49,8 @@ export function AdminPage() {
     { id: 'products', label: 'Товары', icon: Box },
     { id: 'orders', label: 'Заказы', icon: ClipboardList },
     ...(isAdmin ? [{ id: 'users', label: 'Пользователи', icon: Users }] : []),
+    { id: 'logs', label: 'История', icon: History },
+    ...(isAdmin ? [{ id: 'trash', label: 'Корзина', icon: Trash2, count: trashCount }] : []),
   ];
 
   return (
@@ -49,7 +65,7 @@ export function AdminPage() {
               Управление Точка
             </h1>
             <div
-              className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-canvas)]/65 p-1 sm:inline-flex sm:w-auto"
+              className="flex w-full flex-wrap gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-canvas)]/65 p-1 sm:inline-flex sm:w-auto"
               role="tablist"
               aria-label="Разделы управления"
             >
@@ -64,10 +80,15 @@ export function AdminPage() {
                     aria-selected={active}
                     data-active={active}
                     onClick={() => setActiveTab(tab.id)}
-                    className="ui-segmented-btn justify-center gap-1.5 px-2 text-xs sm:px-3.5 sm:text-sm"
+                    className="ui-segmented-btn justify-center gap-1.5 px-2.5 text-xs sm:px-3.5 sm:text-sm"
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                     <span className="truncate">{tab.label}</span>
+                    {tab.count > 0 && (
+                      <span className="font-mono-tech rounded-full bg-[var(--accent-fg)]/15 px-1.5 py-0.5 text-[10px] font-bold">
+                        {tab.count}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -141,6 +162,8 @@ export function AdminPage() {
         {activeTab === 'products' && <AdminProductsTab />}
         {activeTab === 'orders' && <AdminOrdersTab />}
         {activeTab === 'users' && isAdmin && <AdminUsersTab />}
+        {activeTab === 'logs' && <AdminLogsTab />}
+        {activeTab === 'trash' && isAdmin && <AdminTrashTab onCountChange={setTrashCount} />}
       </div>
     </div>
   );

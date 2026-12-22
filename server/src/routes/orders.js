@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authenticateToken, requireRole } from '../middleware/auth.js';
+import { logAdminAction } from '../utils/adminLog.js';
 
 const ALLOWED_STATUSES = ['new', 'processing', 'completed'];
 
@@ -134,7 +135,7 @@ export function createOrdersRouter(db) {
                 o.total_price::float AS total_price, o.status, o.created_at
          FROM orders o
          JOIN users u ON u.id = o.user_id
-         WHERE o.user_id = $1
+         WHERE o.user_id = $1 AND o.deleted_at IS NULL
          ORDER BY o.created_at DESC, o.id DESC`,
         [req.user.id]
       );
@@ -152,7 +153,25 @@ export function createOrdersRouter(db) {
                 o.total_price::float AS total_price, o.status, o.created_at
          FROM orders o
          JOIN users u ON u.id = o.user_id
+         WHERE o.deleted_at IS NULL
          ORDER BY o.created_at DESC, o.id DESC`
+      );
+      const enriched = await attachOrderItems(db, ordersRes.rows);
+      return res.json(enriched);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/trash', authenticateToken, requireRole('admin'), async (_req, res, next) => {
+    try {
+      const ordersRes = await db.query(
+        `SELECT o.id, o.user_id, u.username, u.email,
+                o.total_price::float AS total_price, o.status, o.created_at, o.deleted_at, o.deleted_by
+         FROM orders o
+         JOIN users u ON u.id = o.user_id
+         WHERE o.deleted_at IS NOT NULL
+         ORDER BY o.deleted_at DESC, o.id DESC`
       );
       const enriched = await attachOrderItems(db, ordersRes.rows);
       return res.json(enriched);
@@ -180,7 +199,65 @@ export function createOrdersRouter(db) {
       if (updateRes.rows.length === 0) {
         return res.status(404).json({ message: 'Заказ не найден' });
       }
+      await logAdminAction(db, req.user, 'status', 'order', id, `Статус заказа #${id} изменён на ${status}`);
       return res.json(updateRes.rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.delete('/:id', authenticateToken, requireRole('admin'), async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Некорректный идентификатор заказа' });
+      }
+      const delRes = await db.query(
+        'UPDATE orders SET deleted_at = NOW(), deleted_by = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING id',
+        [req.user.id, id]
+      );
+      if (delRes.rows.length === 0) {
+        return res.status(404).json({ message: 'Заказ не найден' });
+      }
+      await logAdminAction(db, req.user, 'delete', 'order', id, `Заказ #${id} перемещён в корзину`);
+      return res.json({ deleted: true, id });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/:id/restore', authenticateToken, requireRole('admin'), async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Некорректный идентификатор заказа' });
+      }
+      const resRow = await db.query(
+        'UPDATE orders SET deleted_at = NULL, deleted_by = NULL WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id',
+        [id]
+      );
+      if (resRow.rows.length === 0) {
+        return res.status(404).json({ message: 'Заказ не найден в корзине' });
+      }
+      await logAdminAction(db, req.user, 'restore', 'order', id, `Заказ #${id} восстановлен из корзины`);
+      return res.json({ restored: true, id });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.delete('/:id/permanent', authenticateToken, requireRole('admin'), async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Некорректный идентификатор заказа' });
+      }
+      const delRes = await db.query('DELETE FROM orders WHERE id = $1 AND deleted_at IS NOT NULL RETURNING id', [id]);
+      if (delRes.rows.length === 0) {
+        return res.status(404).json({ message: 'Заказ не найден в корзине' });
+      }
+      await logAdminAction(db, req.user, 'permanent_delete', 'order', id, `Заказ #${id} удалён навсегда`);
+      return res.json({ deleted: true, permanent: true, id });
     } catch (err) {
       return next(err);
     }
