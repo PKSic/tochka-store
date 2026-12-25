@@ -39,7 +39,7 @@ export function CatalogPage() {
     const cards = grid.current?.querySelectorAll('[data-flip-id]');
     const state = oldLayout.current;
     oldLayout.current = null;
-    if (!cards?.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!cards?.length) return;
 
     const enter = (elements) => gsap.from(elements, {
       opacity: 0, y: 12, duration: 0.26,
@@ -71,7 +71,7 @@ export function CatalogPage() {
         if (!active) return;
         const cards = grid.current?.querySelectorAll('[data-flip-id]');
         layoutAnimation.current?.progress(1);
-        if (cards?.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (cards?.length) {
           oldLayout.current = Flip.getState(cards);
         }
         setProducts(list);

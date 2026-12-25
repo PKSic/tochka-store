@@ -143,8 +143,7 @@ export function HomePage() {
   useLayoutEffect(() => {
     const el = showcase.current;
     if (!el) return;
-    const media = gsap.matchMedia(el);
-    media.add('(prefers-reduced-motion: no-preference)', () => {
+    const ctx = gsap.context(() => {
       gsap.fromTo(
         el,
         { y: 64, scale: 0.975, opacity: 0.15 },
@@ -161,9 +160,15 @@ export function HomePage() {
           },
         },
       );
-    });
-    return () => media.revert();
+    }, el);
+    return () => ctx.revert();
   }, []);
+
+  useEffect(() => {
+    if (loading) return undefined;
+    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
+    return () => cancelAnimationFrame(raf);
+  }, [loading]);
 
   useEffect(() => {
     let active = true;

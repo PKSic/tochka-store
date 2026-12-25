@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight } from 'lucide-react';
-import { gsap, SplitText } from '../utils/gsapSetup';
+import { gsap, ScrollTrigger, SplitText } from '../utils/gsapSetup';
 import { SnowBackground } from './SnowBackground';
 import { HeroCarousel3D } from './HeroCarousel3D';
 
@@ -23,9 +23,8 @@ export function HomeHero({ products = [] }) {
 
     const media = gsap.matchMedia(rail);
     media.add(
-      { animate: '(prefers-reduced-motion: no-preference)', compact: '(max-width: 700px)' },
+      { all: 'all', compact: '(max-width: 700px)' },
       ({ conditions }) => {
-        if (!conditions.animate) return;
         rail.dataset.motion = 'on';
 
         const split = titleRef.current
@@ -101,7 +100,15 @@ export function HomeHero({ products = [] }) {
           .to('.home-hero-bridge', { opacity: 0, y: -26, duration: 0.12, ease: 'power2.in' }, 0.88)
           .to('.home-hero-progress', { opacity: 0, duration: 0.1 }, 0.9);
 
+        const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
+        let mounted = true;
+        document.fonts?.ready?.then(() => {
+          if (mounted) ScrollTrigger.refresh();
+        });
+
         return () => {
+          mounted = false;
+          cancelAnimationFrame(raf);
           split?.revert();
           delete rail.dataset.motion;
         };

@@ -1,15 +1,13 @@
 import { useLayoutEffect } from 'react';
-import { gsap, SplitText } from '../utils/gsapSetup';
+import { gsap, ScrollTrigger, SplitText } from '../utils/gsapSetup';
 
 export function useScrollReveal(scope, revision) {
   useLayoutEffect(() => {
     const root = scope.current;
     if (!root) return undefined;
 
-    const media = gsap.matchMedia(root);
     const splits = [];
-
-    media.add('(prefers-reduced-motion: no-preference)', () => {
+    const ctx = gsap.context(() => {
       const blocks = root.querySelectorAll('[data-reveal]');
       for (const block of blocks) {
         const children = [...block.querySelectorAll('[data-reveal-item]')];
@@ -79,12 +77,14 @@ export function useScrollReveal(scope, revision) {
           },
         );
       }
+    }, root);
 
-      return () => {
-        for (const s of splits) s.revert();
-      };
-    });
+    const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
 
-    return () => media.revert();
+    return () => {
+      cancelAnimationFrame(raf);
+      for (const s of splits) s.revert();
+      ctx.revert();
+    };
   }, [scope, revision]);
 }

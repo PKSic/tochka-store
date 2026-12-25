@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useSnow } from '../context/SnowContext';
 import { useTheme } from '../context/ThemeContext';
 
@@ -28,15 +28,7 @@ export function SnowBackground({
 } = {}) {
   const { snowEnabled } = useSnow();
   const { theme } = useTheme();
-  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const canvasRef = useRef(null);
-
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = (event) => setReducedMotion(event.matches);
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, []);
   const themeRef = useRef(theme);
 
   useEffect(() => {
@@ -44,7 +36,7 @@ export function SnowBackground({
   }, [theme]);
 
   useEffect(() => {
-    if (!snowEnabled || reducedMotion) return undefined;
+    if (!snowEnabled) return undefined;
 
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
@@ -162,9 +154,9 @@ export function SnowBackground({
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerleave', handlePointerLeave);
     };
-  }, [snowEnabled, reducedMotion, contained, forceLight, flakeCount]);
+  }, [snowEnabled, contained, forceLight, flakeCount]);
 
-  if (!snowEnabled || reducedMotion) return null;
+  if (!snowEnabled) return null;
 
   return (
     <canvas

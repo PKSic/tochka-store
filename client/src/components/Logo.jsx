@@ -12,20 +12,18 @@ export function Logo({ className = '' }) {
   useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg) return undefined;
-    const media = gsap.matchMedia(svg);
-    media.add('(prefers-reduced-motion: no-preference)', () => {
+    const ctx = gsap.context(() => {
       const strokes = svg.querySelectorAll('[data-logo-stroke]');
       gsap.fromTo(
         strokes,
         { drawSVG: '0% 0%' },
         { drawSVG: '0% 100%', duration: 0.85, stagger: 0.09, ease: 'power2.out' },
       );
-    });
-    return () => media.revert();
+    }, svg);
+    return () => ctx.revert();
   }, []);
 
   const handleEnter = () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (coreRef.current) {
       gsap.to(coreRef.current, {
         morphSVG: CORE_STAR,
@@ -43,7 +41,6 @@ export function Logo({ className = '' }) {
   };
 
   const handleLeave = () => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (coreRef.current) {
       gsap.to(coreRef.current, {
         morphSVG: CORE_SQUARE,

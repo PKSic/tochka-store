@@ -53,8 +53,7 @@ export function Header() {
 
     const left = activeEl.offsetLeft;
     const width = activeEl.offsetWidth;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const animate = allowAnimate && hasMeasuredRef.current && !reducedMotion;
+    const animate = allowAnimate && hasMeasuredRef.current;
 
     setPillStyle({ left, width, visible: true, animate });
     hasMeasuredRef.current = true;

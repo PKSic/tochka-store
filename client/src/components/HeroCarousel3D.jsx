@@ -77,7 +77,6 @@ export function HeroCarousel3D({ products = [] }) {
     const cards = cardRefs.current.slice(0, slides.length).filter(Boolean);
     if (!cards.length) return undefined;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const getSpacing = () => {
       const w = window.innerWidth;
       if (w < 640) return 204;
@@ -87,7 +86,7 @@ export function HeroCarousel3D({ products = [] }) {
 
     const state = {
       offset: 0,
-      speedFactor: reducedMotion ? 0 : 1,
+      speedFactor: 1,
       interacting: false,
       hovering: false,
       lastProxyX: 0,
@@ -133,7 +132,7 @@ export function HeroCarousel3D({ products = [] }) {
     render();
 
     const onTick = (_time, deltaTime) => {
-      if (!state.interacting && !state.hovering && !reducedMotion) {
+      if (!state.interacting && !state.hovering) {
         const dt = Math.min(deltaTime, 50) / 16.6667;
         state.offset += 0.55 * state.speedFactor * dt;
         render();
@@ -145,7 +144,6 @@ export function HeroCarousel3D({ products = [] }) {
     const resumeAuto = () => {
       state.interacting = false;
       viewport.classList.remove('is-dragging');
-      if (reducedMotion) return;
       speedTween?.kill();
       speedTween = gsap.to(state, { speedFactor: 1, duration: 0.85, ease: 'power2.out' });
     };
@@ -216,7 +214,7 @@ export function HeroCarousel3D({ products = [] }) {
 
   if (!slides.length) {
     return (
-      <div className="hero-carousel-wrap">
+      <div className="hero-carousel-wrap" data-hero-carousel>
         <div className="mx-auto flex h-[170px] max-w-md items-center justify-center rounded-2xl border border-white/10 bg-[#141519]/75 text-xs text-[#A1A6B2]">
           Загрузка популярных товаров...
         </div>
